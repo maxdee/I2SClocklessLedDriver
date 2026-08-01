@@ -289,11 +289,6 @@ class I2SClocklessLedDriver {
     lldesc_t descriptor;
     uint8_t* buffer;
   };
-
-  const int deviceBaseIndex[2] = {I2S0O_DATA_OUT0_IDX, I2S1O_DATA_OUT0_IDX};
-  const int deviceClockIndex[2] = {I2S0O_BCK_OUT_IDX, I2S1O_BCK_OUT_IDX};
-  const int deviceWordSelectIndex[2] = {I2S0O_WS_OUT_IDX, I2S1O_WS_OUT_IDX};
-  const periph_module_t deviceModule[2] = {PERIPH_I2S0_MODULE, PERIPH_I2S1_MODULE};
 #endif
 
  public:
@@ -398,7 +393,7 @@ class I2SClocklessLedDriver {
     for (int i = 0; i < numStrips; i++) {
       PIN_FUNC_SELECT(GPIO_PIN_MUX_REG[pins[i]], PIN_FUNC_GPIO);
       gpio_set_direction((gpio_num_t)pins[i], (gpio_mode_t)GPIO_MODE_DEF_OUTPUT);
-      gpio_matrix_out(pins[i], deviceBaseIndex[I2S_DEVICE] + i + 8, false, false);
+      gpio_matrix_output((gpio_num_t)pins[i], I2S0O_DATA_OUT0_IDX + i + 8, false, false);
     }
 #elif CONFIG_IDF_TARGET_ESP32S3
     for (int i = 0; i < numStrips; i++) {
@@ -541,17 +536,10 @@ class I2SClocklessLedDriver {
     LCD_CAM.lcd_user.lcd_start = 0;
 #elif CONFIG_IDF_TARGET_ESP32
     int interruptSource;
-    if (I2S_DEVICE == 0) {
-      i2s = &I2S0;
-      periph_module_enable(PERIPH_I2S0_MODULE);
-      interruptSource = ETS_I2S0_INTR_SOURCE;
-      i2sBasePinIndex = I2S0O_DATA_OUT0_IDX;
-    } else {
-      i2s = &I2S1;
-      periph_module_enable(PERIPH_I2S1_MODULE);
-      interruptSource = ETS_I2S1_INTR_SOURCE;
-      i2sBasePinIndex = I2S1O_DATA_OUT0_IDX;
-    }
+    i2s = &I2S0;
+    periph_module_enable(PERIPH_I2S0_MODULE);
+    interruptSource = ETS_I2S0_INTR_SOURCE;
+    i2sBasePinIndex = I2S0O_DATA_OUT0_IDX;
 
     i2sReset();
     i2sResetDma();
@@ -819,7 +807,7 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
     uint8_t white = 0;
     if (pW != UINT8_MAX) {
       white = MIN(red, green);
-      white = MIN(W, blue);
+      white = MIN(pW, blue);
       red = red - white;
       green = green - white;
       blue = blue - white;
@@ -919,13 +907,13 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
     uint8_t white = 0;
     if (pW != UINT8_MAX) {
       white = MIN(red, green);
-      white = MIN(W, blue);
+      white = MIN(pW, blue);
       red = red - white;
       green = green - white;
       blue = blue - white;
     }
 
-    setPixelinBuffer(pos, red, green, blue, W);
+    setPixelinBuffer(pos, red, green, blue, pW);
   }
 
   /** Initialises the driver without an external LED buffer (buffer managed externally or unused). */
