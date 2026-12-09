@@ -22,6 +22,11 @@
 #pragma once
 
 #include "freertos/FreeRTOS.h"  // #error "include FreeRTOS.h" must appear in source files before "include semphr.h"
+#include "sdkconfig.h"
+
+#if !CONFIG_IDF_TARGET_ESP32S3 && !CONFIG_IDF_TARGET_ESP32
+  #error "I2SClocklessLedDriver supports only ESP32 and ESP32-S3 (see CONFIG_IDF_TARGET)"
+#endif
 
 // IDF5.5: replace #include driver by #include esp_private
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 5, 0)
@@ -29,6 +34,7 @@
   #include <esp_private/periph_ctrl.h>
 #else
   #include <driver/periph_ctrl.h>
+
   #include "driver/gpio.h"
 #endif
 
@@ -120,10 +126,10 @@ extern clock_speed clock800Khz;
   // #include "esp32-hal-log.h"
 
   #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
+    #include "esp_rom_sys.h"
     #include "hal/gpio_ll.h"
     #include "rom/gpio.h"
     #include "soc/gpio_struct.h"
-    #include "esp_rom_sys.h"
   #endif
 
 #endif
@@ -177,7 +183,6 @@ extern clock_speed clock800Khz;
   #define _LEDMAPPING
 #endif
 // #define FULL_DMA_BUFFER
-
 
 #define MAX_PINS 20  // maximum number of pins supported, 🌙 was 16, set to 20, okay?
 
@@ -267,7 +272,6 @@ struct LedTiming {
   uint8_t f2;
   uint8_t f3;
 };
-
 
 /**
  * I2SClocklessLedDriver — parallel LED strip driver for ESP32 / ESP32-S3.
@@ -584,7 +588,7 @@ class I2SClocklessLedDriver {
     SET_PERI_REG_BITS(I2S_INT_ENA_REG(I2S_DEVICE), I2S_OUT_TOTAL_EOF_INT_ENA_V, 1, I2S_OUT_TOTAL_EOF_INT_ENA_S);
     SET_PERI_REG_BITS(I2S_INT_ENA_REG(I2S_DEVICE), I2S_OUT_TOTAL_EOF_INT_ENA_V, 1, I2S_OUT_TOTAL_EOF_INT_ENA_S);
     */
-    esp_err_t e = esp_intr_alloc(interruptSource, ESP_INTR_FLAG_INTRDISABLED | ESP_INTR_FLAG_LEVEL3, &interruptHandler, this, &intrHandle);  // 🌙 | ESP_INTR_FLAG_IRAM removed to avoid Cache Disabled but Cached Memory Region Accessed
+    __attribute__((unused)) esp_err_t e = esp_intr_alloc(interruptSource, ESP_INTR_FLAG_INTRDISABLED | ESP_INTR_FLAG_LEVEL3, &interruptHandler, this, &intrHandle);  // 🌙 | ESP_INTR_FLAG_IRAM removed to avoid Cache Disabled but Cached Memory Region Accessed
 #endif
     // -- Create a semaphore to block execution until all the controllers are done
 
@@ -601,20 +605,20 @@ class I2SClocklessLedDriver {
   }
 
   void initDMABuffers() {
-/*
-dmaBuffersTampon[0] = allocateDMABuffer(nbComponents * 8 * 2 * 3); // the buffers for the
-dmaBuffersTampon[1] = allocateDMABuffer(nbComponents * 8 * 2 * 3);
-dmaBuffersTampon[2] = allocateDMABuffer(nbComponents * 8 * 2 * 3);
-dmaBuffersTampon[3] = allocateDMABuffer(nbComponents * 8 * 2 * 3 * 4);
+    /*
+    dmaBuffersTampon[0] = allocateDMABuffer(nbComponents * 8 * 2 * 3); // the buffers for the
+    dmaBuffersTampon[1] = allocateDMABuffer(nbComponents * 8 * 2 * 3);
+    dmaBuffersTampon[2] = allocateDMABuffer(nbComponents * 8 * 2 * 3);
+    dmaBuffersTampon[3] = allocateDMABuffer(nbComponents * 8 * 2 * 3 * 4);
 
-putdefaultones((uint16_t *)dmaBuffersTampon[0]->buffer);
-putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
-*/
+    putdefaultones((uint16_t *)dmaBuffersTampon[0]->buffer);
+    putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
+    */
 
 #ifdef CONFIG_IDF_TARGET_ESP32S3
-  dmaBuffersTampon = (I2SClocklessLedDriverDMABuffer**)heap_caps_calloc_prefer(nbDmaBuffer + 2, sizeof(I2SClocklessLedDriverDMABuffer*), 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT);
+    dmaBuffersTampon = (I2SClocklessLedDriverDMABuffer**)heap_caps_calloc_prefer(nbDmaBuffer + 2, sizeof(I2SClocklessLedDriverDMABuffer*), 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT);
 #elif CONFIG_IDF_TARGET_ESP32  // d0-wrover crashes with memory region error if set in PSRAM
-  dmaBuffersTampon = (I2SClocklessLedDriverDMABuffer**)heap_caps_calloc_prefer(nbDmaBuffer + 2, sizeof(I2SClocklessLedDriverDMABuffer*), 2, MALLOC_CAP_DEFAULT, MALLOC_CAP_DEFAULT);
+    dmaBuffersTampon = (I2SClocklessLedDriverDMABuffer**)heap_caps_calloc_prefer(nbDmaBuffer + 2, sizeof(I2SClocklessLedDriverDMABuffer*), 2, MALLOC_CAP_DEFAULT, MALLOC_CAP_DEFAULT);
 #endif
 
 #if CONFIG_IDF_TARGET_ESP32S3 || CONFIG_IDF_TARGET_ESP32
@@ -709,12 +713,12 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
   }
 
   void showPixelsFirstTranspose(uint8_t* newLeds) {
-    uint8_t* tmp_leds;
+    // uint8_t* tmp_leds;
     //  Serial.println("on entre");
     if (isDisplaying == true && displayMode == NO_WAIT) {
       // Serial.println("we are here in trs");
       wasWaitingtofinish = true;
-      tmp_leds = newLeds;
+      // tmp_leds = newLeds;
       if (waitDisp == NULL) waitDisp = xSemaphoreCreateCounting(10, 0);
       if (xSemaphoreTake(waitDisp, pdMS_TO_TICKS(500)) == pdFALSE) {
         ESP_LOGW("TAG_CL", "waitDisp wait too long");
@@ -1527,20 +1531,7 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
     isDisplaying = true;
   }
 #endif
-
-  void IRAM_ATTR i2sReset() {
-#ifdef CONFIG_IDF_TARGET_ESP32S3
-    gdma_reset(dmaChan);
-    LCD_CAM.lcd_misc.lcd_afifo_reset = 1;
-#elif CONFIG_IDF_TARGET_ESP32
-    const unsigned long lc_conf_reset_flags = I2S_IN_RST_M | I2S_OUT_RST_M | I2S_AHBM_RST_M | I2S_AHBM_FIFO_RST_M;
-    (&I2S0)->lc_conf.val |= lc_conf_reset_flags;
-    (&I2S0)->lc_conf.val &= ~lc_conf_reset_flags;
-    const uint32_t conf_reset_flags = I2S_RX_RESET_M | I2S_RX_FIFO_RESET_M | I2S_TX_RESET_M | I2S_TX_FIFO_RESET_M;
-    (&I2S0)->conf.val |= conf_reset_flags;
-    (&I2S0)->conf.val &= ~conf_reset_flags;
-#endif
-  }
+  void i2sReset();
 
   // static void IRAM_ATTR interruptHandler(void *arg);
 };
@@ -1555,7 +1546,7 @@ static void IRAM_ATTR i2sStop(I2SClocklessLedDriver* cont) {
   gdma_stop(dmaChan);
   // ets_delay_us(16);  // for sk6812
   esp_rom_delay_us(16);  // for sk6812
-                     // esp_intr_disable(dmaChan->intr);
+                         // esp_intr_disable(dmaChan->intr);
 #elif CONFIG_IDF_TARGET_ESP32
   esp_intr_disable(cont->intrHandle);
 

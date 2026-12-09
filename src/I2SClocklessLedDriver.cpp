@@ -26,7 +26,7 @@ clock_speed clock800Khz = {6, 4, 1};
  */
 void I2SClocklessLedDriver::updateDriver(uint8_t* pinsq, uint16_t* sizes, uint8_t numStrips, uint8_t dmaBuffer, uint8_t nbComponents, uint8_t pR, uint8_t pG, uint8_t pB, uint8_t pW, uint8_t pW2) {
   if (pinsq == nullptr || sizes == nullptr || numStrips == 0 || numStrips > MAX_PINS || dmaBuffer == 0) {
-    ESP_LOGE(TAG, "updateDriver: invalid args numStrips=%u dmaBuffer=%u sizes=%p pinsq=%p", numStrips, dmaBuffer, (void*)sizes, (void*)pinsq);
+    ESP_LOGE(TAG_CL, "updateDriver: invalid args numStrips=%u dmaBuffer=%u sizes=%p pinsq=%p", numStrips, dmaBuffer, (void*)sizes, (void*)pinsq);
     return;
   }
 
@@ -39,13 +39,13 @@ void I2SClocklessLedDriver::updateDriver(uint8_t* pinsq, uint16_t* sizes, uint8_
   if (isDisplaying) {
     if (waitDisp == NULL) waitDisp = xSemaphoreCreateCounting(10, 0);
     if (waitDisp == NULL) {
-      ESP_LOGE(TAG, "updateDriver: failed to create waitDisp semaphore, aborting");
+      ESP_LOGE(TAG_CL, "updateDriver: failed to create waitDisp semaphore, aborting");
       return;
     }
     wasWaitingtofinish = true;  // Set AFTER semaphore exists so ISR can safely give it
     if (xSemaphoreTake(waitDisp, pdMS_TO_TICKS(500)) == pdFALSE) {
       wasWaitingtofinish = false;  // Clear on timeout to prevent stale ISR signal
-      ESP_LOGE(TAG, "updateDriver: timeout waiting for DMA to idle, aborting reconfiguration");
+      ESP_LOGE(TAG_CL, "updateDriver: timeout waiting for DMA to idle, aborting reconfiguration");
       return;  // members unchanged — old DMA state remains consistent
     }
     wasWaitingtofinish = false;
@@ -84,13 +84,13 @@ void I2SClocklessLedDriver::updateDriver(uint8_t* pinsq, uint16_t* sizes, uint8_
 
   setBrightness(brightness);  // allocate/free gamma maps based on new pW
 
-  ESP_LOGD(TAG, "updateLeds %d x %d (%d)", numStrips, numLedPerStrip, nbDmaBuffer);
+  ESP_LOGD(TAG_CL, "updateLeds %d x %d (%d)", numStrips, numLedPerStrip, nbDmaBuffer);
 }
 
 /** deleteDriver — frees all DMA buffers and the waitDisp semaphore.  Safe to call
  *  multiple times (all pointers are nulled after free). */
 void I2SClocklessLedDriver::deleteDriver() {
-  #if CONFIG_IDF_TARGET_ESP32S3 || CONFIG_IDF_TARGET_ESP32  // P4 for PhysicalDriver not supported yet
+#if CONFIG_IDF_TARGET_ESP32S3 || CONFIG_IDF_TARGET_ESP32  // P4 for PhysicalDriver not supported yet
   if (dmaBuffersTampon) {
     for (int i = 0; i < nbDmaBuffer + 2; i++) {
       if (dmaBuffersTampon[i]) {
@@ -102,9 +102,9 @@ void I2SClocklessLedDriver::deleteDriver() {
     heap_caps_free(static_cast<void*>(dmaBuffersTampon));
     dmaBuffersTampon = nullptr;
   }
-  #endif
+#endif
 
-  #ifdef FULL_DMA_BUFFER
+#ifdef FULL_DMA_BUFFER
   if (dmaBuffersTransposed) {
     for (int i = 0; i < numLedPerStrip + 2; i++) {
       if (dmaBuffersTransposed[i]) {
@@ -116,26 +116,40 @@ void I2SClocklessLedDriver::deleteDriver() {
     free(dmaBuffersTransposed);
     dmaBuffersTransposed = nullptr;
   }
-  #endif
+#endif
 
-  #if HARDWARESPRITES == 1
+#if HARDWARESPRITES == 1
   if (target) {
     free(target);
     target = nullptr;
   }
-  #endif
+#endif
 
-  #ifdef __HARDWARE_MAP
-    #ifndef __NON_HEAP
+#ifdef __HARDWARE_MAP
+  #ifndef __NON_HEAP
   if (hmap) {
     free(hmap);
     hmap = nullptr;
   }
-    #endif
   #endif
+#endif
 
   if (waitDisp) {
     vSemaphoreDelete(waitDisp);
     waitDisp = NULL;
   }
+}
+
+void IRAM_ATTR I2SClocklessLedDriver::i2sReset() {
+#ifdef CONFIG_IDF_TARGET_ESP32S3
+  gdma_reset(dmaChan);
+  LCD_CAM.lcd_misc.lcd_afifo_reset = 1;
+#elif CONFIG_IDF_TARGET_ESP32
+  const unsigned long lc_conf_reset_flags = I2S_IN_RST_M | I2S_OUT_RST_M | I2S_AHBM_RST_M | I2S_AHBM_FIFO_RST_M;
+  (&I2S0)->lc_conf.val |= lc_conf_reset_flags;
+  (&I2S0)->lc_conf.val &= ~lc_conf_reset_flags;
+  const uint32_t conf_reset_flags = I2S_RX_RESET_M | I2S_RX_FIFO_RESET_M | I2S_TX_RESET_M | I2S_TX_FIFO_RESET_M;
+  (&I2S0)->conf.val |= conf_reset_flags;
+  (&I2S0)->conf.val &= ~conf_reset_flags;
+#endif
 }
