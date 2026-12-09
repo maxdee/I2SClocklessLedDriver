@@ -204,9 +204,8 @@ struct OffsetDisplay {
   int panelWidth;
 };
 
-// static const char *TAG = "I2SClocklessLedDriver";
-#undef TAG
-#define TAG "🐸"
+// static const char *TAG_CL = "I2SClocklessLedDriver";
+#define TAG_CL "I2S_LED"
 
 #ifdef CONFIG_IDF_TARGET_ESP32S3
 static bool interruptHandler(gdma_channel_handle_t dmaChan, gdma_event_data_t* eventData, void* userData);
@@ -670,7 +669,7 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
      We cannot launch twice when in loopmode
      */
     if (displayMode == LOOP && isDisplaying) {
-      ESP_LOGE(TAG, "The loop mode is activated execute stopDisplayLoop() first");
+      ESP_LOGE(TAG_CL, "The loop mode is activated execute stopDisplayLoop() first");
       return;
     }
     /*
@@ -691,7 +690,7 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
       isWaiting = true;
       if (sem == NULL) sem = xSemaphoreCreateBinary();
       if (xSemaphoreTake(sem, pdMS_TO_TICKS(500)) == pdFALSE) {
-        ESP_LOGW("TAG", "sem wait too long");
+        ESP_LOGW("TAG_CL", "sem wait too long");
         xSemaphoreTake(sem, portMAX_DELAY);
       }
     }
@@ -718,7 +717,7 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
       tmp_leds = newLeds;
       if (waitDisp == NULL) waitDisp = xSemaphoreCreateCounting(10, 0);
       if (xSemaphoreTake(waitDisp, pdMS_TO_TICKS(500)) == pdFALSE) {
-        ESP_LOGW("TAG", "waitDisp wait too long");
+        ESP_LOGW("TAG_CL", "waitDisp wait too long");
         xSemaphoreTake(waitDisp, portMAX_DELAY);
       }
     }
@@ -732,7 +731,7 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
     // Serial.println("on entrre");
     transpose = false;
     if (leds == NULL) {
-      ESP_LOGE(TAG, "no led");
+      ESP_LOGE(TAG_CL, "no led");
       return;
     }
     if (isDisplaying == true && dispmode == NO_WAIT) {
@@ -740,7 +739,7 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
       wasWaitingtofinish = true;
       if (waitDisp == NULL) waitDisp = xSemaphoreCreateCounting(10, 0);
       if (xSemaphoreTake(waitDisp, pdMS_TO_TICKS(500)) == pdFALSE) {
-        ESP_LOGW("TAG", "waitDisp wait too long");
+        ESP_LOGW("TAG_CL", "waitDisp wait too long");
         xSemaphoreTake(waitDisp, portMAX_DELAY);
       }
     }
@@ -925,7 +924,7 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
   void waitSync() {
     semSync = xSemaphoreCreateBinary();
     if (xSemaphoreTake(semSync, pdMS_TO_TICKS(500)) == pdFALSE) {
-      ESP_LOGW("TAG", "semSync wait too long");
+      ESP_LOGW("TAG_CL", "semSync wait too long");
       xSemaphoreTake(semSync, portMAX_DELAY);
     }
   }
@@ -964,7 +963,7 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
   void waitDisplay() {
     if (isDisplaying == true) {
       wasWaitingtofinish = true;
-      ESP_LOGD(TAG, "already displaying... wait");
+      ESP_LOGD(TAG_CL, "already displaying... wait");
       if (waitDisp == NULL) {
         waitDisp = xSemaphoreCreateCounting(10, 0);
       }
@@ -1053,7 +1052,7 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
 #endif
 
     if (leds == NULL) {
-      ESP_LOGE(TAG, "no leds buffer defined");
+      ESP_LOGE(TAG_CL, "no leds buffer defined");
       return;
     }
     ledToDisplay = 0;
@@ -1094,7 +1093,7 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
       isWaiting = true;
       if (sem == NULL) sem = xSemaphoreCreateBinary();
       if (xSemaphoreTake(sem, pdMS_TO_TICKS(500)) == pdFALSE) {
-        ESP_LOGW("TAG", "sem wait too long");
+        ESP_LOGW("TAG_CL", "sem wait too long");
         xSemaphoreTake(sem, portMAX_DELAY);
       }
     } else {
@@ -1133,7 +1132,7 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
   // initled with explicit raw component layout (advanced use)
   void initled(uint8_t* leds, uint8_t* pinsq, uint16_t* sizes, uint8_t numStrips, uint8_t nbComponents, uint8_t pR, uint8_t pG, uint8_t pB, uint8_t pW = UINT8_MAX, uint8_t pW2 = UINT8_MAX, bool extractWhiteFromRGB = false) {
     if (pinsq == nullptr || sizes == nullptr || numStrips == 0 || numStrips > MAX_PINS) {
-      ESP_LOGE(TAG, "initled: invalid args numStrips=%u sizes=%p pinsq=%p", numStrips, (void*)sizes, (void*)pinsq);
+      ESP_LOGE(TAG_CL, "initled: invalid args numStrips=%u sizes=%p pinsq=%p", numStrips, (void*)sizes, (void*)pinsq);
       return;
     }
     totalLeds = 0;
@@ -1143,7 +1142,7 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
     }
     uint16_t maximum = maxLength(sizes, numStrips);
     // Serial.printf("maximum %d\n",maximum);
-    ESP_LOGD(TAG, "maximum leds %d", maximum);
+    ESP_LOGD(TAG_CL, "maximum leds %d", maximum);
     this->nbComponents = nbComponents;
     this->pR = pR;
     this->pG = pG;
@@ -1166,7 +1165,7 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
    */
   void initled(uint8_t* leds, uint8_t* pinsq, uint16_t* sizes, uint8_t numStrips, ColorArrangement cArr = ORDER_GRB) {
     if (pinsq == nullptr || sizes == nullptr || numStrips == 0 || numStrips > MAX_PINS) {
-      ESP_LOGE(TAG, "initled: invalid args numStrips=%u sizes=%p pinsq=%p", numStrips, (void*)sizes, (void*)pinsq);
+      ESP_LOGE(TAG_CL, "initled: invalid args numStrips=%u sizes=%p pinsq=%p", numStrips, (void*)sizes, (void*)pinsq);
       return;
     }
     totalLeds = 0;
@@ -1262,13 +1261,13 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
       printf("no mapapig\r\n");
       return;
     }
-    ESP_LOGE(TAG, "trying to map2");
+    ESP_LOGE(TAG_CL, "trying to map2");
     uint32_t offset2 = 0;
     for (uint32_t leddisp = 0; leddisp < numLedPerStrip; leddisp++) {
       uint32_t offset = 0;
       for (int i = 0; i < numStrips; i++) {
         if (leddisp < stripSize[i]) {
-          // ESP_LOGE(TAG,"%d :%d",leddisp+offset,mapLed(leddisp+offset));
+          // ESP_LOGE(TAG_CL,"%d :%d",leddisp+offset,mapLed(leddisp+offset));
           hmap[offset2] = mapLed(leddisp + offset) * nbComponents;
           offset += stripSize[i];
           offset2++;
@@ -1300,7 +1299,7 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
 
     setShowDelay();
 
-    ESP_LOGV(TAG, "xdelay:%d", showDelay);
+    ESP_LOGV(TAG_CL, "xdelay:%d", showDelay);
 #if HARDWARESPRITES == 1
     // Serial.println(NUM_LEDS_PER_STRIP * NBIS2SERIALPINS * 8);
     target = (uint16_t*)malloc(numLedPerStrip * numStrips * 2 + 2);
@@ -1311,10 +1310,10 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
     hmap = (uint32_t*)malloc(totalLeds * 2);
   #endif
     if (!hmap) {
-      ESP_LOGE(TAG, "no memory for the hamp");
+      ESP_LOGE(TAG_CL, "no memory for the hamp");
       return;
     } else {
-      ESP_LOGE(TAG, "trying to map");
+      ESP_LOGE(TAG_CL, "trying to map");
       /*
       for(int leddisp=0;leddisp<numLedPerStrip;leddisp++)
       {
@@ -1374,13 +1373,13 @@ putdefaultones((uint16_t *)dmaBuffersTampon[1]->buffer);
   I2SClocklessLedDriverDMABuffer* allocateDMABuffer(int bytes) {
     I2SClocklessLedDriverDMABuffer* b = (I2SClocklessLedDriverDMABuffer*)heap_caps_malloc(sizeof(I2SClocklessLedDriverDMABuffer), MALLOC_CAP_DMA);
     if (!b) {
-      ESP_LOGE(TAG, "No more memory\n");
+      ESP_LOGE(TAG_CL, "No more memory\n");
       return NULL;
     }
 
     b->buffer = (uint8_t*)heap_caps_malloc(bytes, MALLOC_CAP_DMA);
     if (!b->buffer) {
-      ESP_LOGE(TAG, "No more memory\n");
+      ESP_LOGE(TAG_CL, "No more memory\n");
       return NULL;
     }
     memset(b->buffer, 0, bytes);
